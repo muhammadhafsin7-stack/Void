@@ -1,0 +1,131 @@
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+local COOLDOWN = 10
+local VOID_TIME = 59
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "VOID_GUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 130, 0, 50)
+button.Position = UDim2.new(0.5, -65, 0.5, -25)
+button.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+button.Text = "VOID"
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextSize = 22
+button.Font = Enum.Font.GothamBold
+button.BorderSizePixel = 0
+button.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = button
+
+local dragging = false
+local moved = false
+local dragStart
+local startPos
+local touchInput
+
+local originalPosition
+local savedCharacter
+local active = false
+local coolingDown = false
+
+button.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        moved = false
+        dragStart = input.Position
+        startPos = button.Position
+        touchInput = input
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if not dragging then return end
+
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        if touchInput.UserInputType == Enum.UserInputType.Touch
+        and input ~= touchInput then
+            return
+        end
+
+        local delta = input.Position - dragStart
+
+        if delta.Magnitude > 5 then
+            moved = true
+        end
+
+        button.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if dragging and (
+        input == touchInput or
+        input.UserInputType == Enum.UserInputType.MouseButton1
+    ) then
+        dragging = false
+    end
+end)
+
+button.Activated:Connect(function()
+    if moved then
+        moved = false
+        return
+    end
+
+    if active or coolingDown then return end
+
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+
+    if not root then return end
+
+    originalPosition = root.CFrame
+    savedCharacter = character
+    active = true
+
+    root.CFrame = originalPosition * CFrame.new(0, -300, 0)
+
+    button.Text = "VOID ACTIVE"
+
+    task.delay(VOID_TIME, function()
+        if savedCharacter and savedCharacter.Parent then
+            local savedRoot = savedCharacter:FindFirstChild("HumanoidRootPart")
+
+            if savedRoot then
+                savedRoot.CFrame = originalPosition
+            end
+        end
+
+        active = false
+        originalPosition = nil
+        savedCharacter = nil
+
+        coolingDown = true
+
+        for i = COOLDOWN, 1, -1 do
+            button.Text = "CD: " .. i
+            task.wait(1)
+        end
+
+        coolingDown = false
+        button.Text = "VOID"
+    end)
+end)
